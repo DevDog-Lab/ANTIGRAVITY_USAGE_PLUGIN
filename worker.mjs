@@ -68,6 +68,7 @@ export function observe(orca, folder = directory, pollInterval = 15000) {
 }
 
 const refreshScript = fileURLToPath(new URL('./refresh.py', import.meta.url))
+const autoRefreshInterval = 15 * 60 * 1000
 const refreshTitle = 'Antigravity Quotaを更新'
 const refreshErrors = {
   agy: 'agy が見つかりません',
@@ -95,8 +96,8 @@ function registerRefresh(orca) {
   const show = (icon, tooltip) =>
     orca.host.call('statusBar.update', { id: 'refresh', icon, tooltip }).catch(() => {})
 
-  const registration = orca.commands.register('refresh-quota', () => {
-    if (child) return
+  function refresh() {
+    if (disposed || child) return
     const python = pythonExecutable()
     if (!python) {
       void show('refresh', 'Python 3 が見つかりません')
@@ -109,9 +110,14 @@ function registerRefresh(orca) {
       const detail = refreshErrors[stderr.trim()] ?? 'CLIの実行を確認してください'
       void show("refresh", error ? "更新できませんでした。" + detail : refreshTitle + "（更新済み）")
     })
-  })
+  }
+
+  const registration = orca.commands.register('refresh-quota', refresh)
+  const timer = setInterval(refresh, autoRefreshInterval)
+  refresh()
   return () => {
     disposed = true
+    clearInterval(timer)
     registration.dispose()
     child?.kill()
   }
