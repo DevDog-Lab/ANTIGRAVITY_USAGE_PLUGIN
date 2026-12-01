@@ -45,7 +45,7 @@ export function extract(input, receivedAt = Date.now()) {
 }
 
 const usageWindows = [
-  { id: 'gemini-5h', unit: 'minute' },
+  { id: 'gemini-5h', unit: 'minute', showBar: true },
   { id: 'gemini-weekly', unit: 'hour' }
 ]
 
@@ -71,8 +71,9 @@ function usageWindow(buckets, window, now) {
       ? `${Math.floor(minutes / 60)}h${minutes % 60}m`
       : hours ? `${Math.floor(hours / 24)}d${hours % 24}h` : '<1h'
   }
-  const rate = usage === null ? '—' : `${usageBar(usage)} ${percent(usage)}`
-  return { usage, text: `${rate} ${time}` }
+  const bar = window.showBar && usage !== null ? `${usageBar(usage)} ` : ''
+  const rate = usage === null ? '—' : percent(usage)
+  return { usage, text: `${bar}${rate} ${time}` }
 }
 
 export function display(snapshot, now = Date.now()) {
@@ -82,7 +83,7 @@ export function display(snapshot, now = Date.now()) {
   const item = {
     id: 'quota',
     icon: 'gauge',
-    text: windows.map(window => window.text).join(' · '),
+    text: windows.map(window => window.text).join(' ｜ '),
     tone: used >= 0.9 ? 'danger' : used >= 0.8 ? 'warning' : 'neutral'
   }
   const lines = buckets.length ? ['Antigravity · Gemini 5h / 週間'] : []

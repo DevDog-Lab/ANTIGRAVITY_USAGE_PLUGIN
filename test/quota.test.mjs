@@ -22,13 +22,13 @@ const payload = {
 test('representative bucket, countdown and missing/invalid states', () => {
   const snapshot = extract(payload, 1000)
   assert.equal(display(snapshot, 1000).tone, 'neutral')
-  assert.equal(display(snapshot, 1000).text, '— — · — —')
+  assert.equal(display(snapshot, 1000).text, '— — ｜ — —')
   assert.match(display(snapshot, 1000).tooltip, /あと 1 分/)
   assert.match(display(snapshot, 3000).tooltip, /リセット予定経過・未確認/)
   assert.match(display(snapshot).tooltip, /量の単位不明/)
   for (const input of [{}, { quota: null }, { quota: [] }, { quota: {} },
     { email: '' }, { quota: { invalid: { remaining_fraction: 2 } } }]) {
-    assert.equal(display(extract(input)).text, '— — · — —')
+    assert.equal(display(extract(input)).text, '— — ｜ — —')
   }
 })
 
@@ -122,7 +122,7 @@ test('status bar shows Gemini five-hour usage and time before weekly usage and t
   } }, now)
   const item = display(snapshot, now)
   assert.equal(item.icon, 'gauge')
-  assert.equal(item.text, '━━━╾ 90% 4h59m · ━─── 20% 6d13h')
+  assert.equal(item.text, '━━━╾ 90% 4h59m ｜ 20% 6d13h')
   assert.equal(item.tone, 'danger')
-  assert.equal(display(snapshot, now + 5 * 3600000).text, '━━━╾ 90% — · ━─── 20% 6d8h')
+  assert.equal(display(snapshot, now + 5 * 3600000).text, '━━━╾ 90% — ｜ 20% 6d8h')
 })
