@@ -49,6 +49,14 @@ const usageWindows = [
   { id: 'gemini-weekly', unit: 'hour' }
 ]
 
+function usageBar(usage) {
+  const width = 5
+  const eighths = Math.round(usage * width * 8)
+  const full = Math.floor(eighths / 8)
+  const partial = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉'][eighths % 8]
+  return '█'.repeat(full) + partial + '░'.repeat(width - full - partial.length)
+}
+
 function usageWindow(buckets, window, now) {
   const bucket = buckets.find(({ id, disabled }) => id === window.id && !disabled)
   const fraction = bucket?.fraction
@@ -63,7 +71,8 @@ function usageWindow(buckets, window, now) {
       ? `${Math.floor(minutes / 60)}h${minutes % 60}m`
       : hours ? `${Math.floor(hours / 24)}d${hours % 24}h` : '<1h'
   }
-  return { usage, text: `${usage === null ? '—' : percent(usage)} ${time}` }
+  const rate = usage === null ? '—' : `${usageBar(usage)} ${percent(usage)}`
+  return { usage, text: `${rate} ${time}` }
 }
 
 export function display(snapshot, now = Date.now()) {
