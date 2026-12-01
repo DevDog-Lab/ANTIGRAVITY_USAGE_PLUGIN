@@ -7,6 +7,10 @@ const object = value => value !== null && typeof value === 'object' && !Array.is
 const nonnegative = value => Number.isFinite(value) && value >= 0
 const timestamp = value => typeof value === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(value)
   ? Date.parse(value) : NaN
+const dateTime = new Intl.DateTimeFormat('ja-JP', {
+  month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h23'
+})
+const separator = ' ｜ '
 const percent = value => `${Math.round(value * 1000) / 10}%`
 
 export function extract(input, receivedAt = Date.now()) {
@@ -24,8 +28,9 @@ export function extract(input, receivedAt = Date.now()) {
     const { remaining_fraction: fraction, remaining_amount: amount } = bucket
     const absolute = timestamp(bucket.reset_time)
     const relative = receivedAt + bucket.reset_in_seconds * 1000
-    const resetAt = Number.isFinite(absolute) ? absolute
-      : nonnegative(bucket.reset_in_seconds) && relative <= 8.64e15 ? relative : null
+    const resetAt = Number.isFinite(absolute) && absolute > 0 ? absolute
+      : nonnegative(bucket.reset_in_seconds) && bucket.reset_in_seconds > 0 && relative <= 8.64e15
+        ? relative : null
     return {
       id,
       fraction: nonnegative(fraction) && fraction <= 1 ? fraction : null,
@@ -49,11 +54,14 @@ export function display(snapshot, now = Date.now()) {
     if (!disabled && fraction != null && (!lowest || fraction < lowest.fraction)) lowest = bucket
     const remaining = disabled ? '無効' : fraction != null ? percent(fraction)
       : invalid ? '不正な残量' : amount != null ? '残量の単位不明' : '残量未取得'
-    let reset = ''
-    if (resetAt != null) {
+    let reset = disabled ? '' : '（リセット未定）'
+    if (!disabled && Number.isFinite(resetAt) && resetAt > 0) {
       const minutes = Math.ceil((resetAt - now) / 60000)
-      const countdown = minutes > 0 ? `あと ${minutes} 分` : 'リセット予定経過・未確認'
-      reset = ` / ${new Date(resetAt).toLocaleString('ja-JP')}（${countdown}）`
+      const countdown = minutes >= 1440
+        ? `あと ${Math.floor(minutes / 1440)} 日 ${Math.floor(minutes % 1440 / 60)} 時間`
+        : minutes >= 60 ? `あと ${Math.floor(minutes / 60)} 時間 ${minutes % 60} 分`
+          : minutes > 0 ? `あと ${minutes} 分` : 'リセット予定経過・未確認'
+      reset = ` / ${dateTime.format(resetAt)}（${countdown}）`
     }
     lines.push(`${id.replace(/[\x00-\x1f\x7f]/g, ' ')}  ${remaining}${reset}`)
   }
@@ -64,13 +72,13 @@ export function display(snapshot, now = Date.now()) {
   }
   if (snapshot.state) lines.push(snapshot.state)
   if (snapshot.receivedAt !== undefined) {
-    lines.push(`最終受信  ${new Date(snapshot.receivedAt).toLocaleString('ja-JP')}`)
-    lines.push('サーバー取得時刻不明・キャッシュ再出力あり')
+    lines.push(`最終受信  ${dateTime.format(snapshot.receivedAt)}`)
+    lines.push('サーバー取得時刻不明')
   }
   // Orca 1.4.284 rejects long status bar tooltips.
-  const tooltip = lines.join('\n')
+  const tooltip = lines.join(separator)
   if (tooltip.length <= 250) return { ...item, tooltip }
-  const footer = lines.splice(buckets.length + Number(Boolean(lowest))).join('\n')
-  const suffix = `…\n${footer}`
-  return { ...item, tooltip: lines.join('\n').slice(0, 250 - suffix.length) + suffix }
+  const footer = lines.splice(buckets.length + Number(Boolean(lowest))).join(separator)
+  const suffix = `…${separator}${footer}`
+  return { ...item, tooltip: lines.join(separator).slice(0, 250 - suffix.length) + suffix }
 }

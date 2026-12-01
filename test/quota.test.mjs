@@ -96,3 +96,19 @@ test('worker observes rename, successive updates, corruption, deletion and recre
   await atomic(JSON.stringify(extract(payload)))
   await expect(/表示枠  secondary/)
 })
+
+test('epoch sentinel appears as an unknown reset in new and saved snapshots', () => {
+  const snapshot = extract({
+    quota: {
+      noReset: { remaining_fraction: 1, reset_time: '1970-01-01T00:00:00Z', reset_in_seconds: 0 },
+      relative: { remaining_fraction: 0.5, reset_time: '1970-01-01T00:00:00Z', reset_in_seconds: 120 }
+    }
+  }, 1800000000000)
+  assert.equal(snapshot.buckets[0].resetAt, null)
+  assert.equal(snapshot.buckets[1].resetAt, snapshot.receivedAt + 120000)
+  snapshot.buckets[0].resetAt = 0
+  const { tooltip } = display(snapshot, snapshot.receivedAt)
+  assert.match(tooltip, /noReset  100%（リセット未定） ｜ relative/)
+  assert.match(tooltip, /あと 2 分/)
+  assert.doesNotMatch(tooltip, /1970/)
+})
