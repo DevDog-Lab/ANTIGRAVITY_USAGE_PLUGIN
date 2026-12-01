@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { once } from 'node:events'
 import { directory, extract, filename } from './quota.mjs'
 
-async function save(snapshot) {
+async function save(snapshot, directory) {
   await mkdir(directory, { recursive: true, mode: 0o700 })
   await chmod(directory, 0o700)
   const temporary = join(directory, `.incoming-${randomUUID()}`)
@@ -41,7 +41,7 @@ try {
   snapshot = { receivedAt, state: 'Status Line の JSON が不正' }
 }
 try {
-  await save(snapshot)
+  await save(snapshot, process.env.ANTIGRAVITY_USAGE_REFRESH_DIRECTORY || directory)
 } catch {
   if (!child) process.exitCode = 1
 }

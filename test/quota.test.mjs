@@ -50,6 +50,15 @@ test('receiver preserves legacy behavior and writes private atomic snapshots', a
     env: { ...process.env, HOME: home }, input: 'broken'
   })
   assert.match(await readFile(path, 'utf8'), /JSON が不正/)
+
+  const isolated = join(folder, '.refresh-test')
+  const resultForRefresh = spawnSync(process.execPath, ['receive.mjs'], {
+    env: { ...process.env, HOME: home, ANTIGRAVITY_USAGE_REFRESH_DIRECTORY: isolated },
+    input: JSON.stringify(payload)
+  })
+  assert.equal(resultForRefresh.status, 0)
+  assert.equal(JSON.parse(await readFile(join(isolated, 'quota.json'), 'utf8')).buckets.length, 4)
+  assert.match(await readFile(path, 'utf8'), /JSON が不正/)
 })
 
 test('worker observes rename, successive updates, corruption, deletion and recreation', async t => {
