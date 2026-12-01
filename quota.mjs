@@ -44,14 +44,41 @@ export function extract(input, receivedAt = Date.now()) {
   return buckets.length ? { ...result, buckets } : { ...result, state: 'Quota が空' }
 }
 
+const usageWindows = [
+  { id: 'gemini-5h', unit: 'minute' },
+  { id: 'gemini-weekly', unit: 'hour' }
+]
+
+function usageWindow(buckets, window, now) {
+  const bucket = buckets.find(({ id, disabled }) => id === window.id && !disabled)
+  const fraction = bucket?.fraction
+  const usage = nonnegative(fraction) && fraction <= 1 ? 1 - fraction : null
+  const resetAt = bucket?.resetAt
+  let time = '—'
+  if (Number.isFinite(resetAt) && resetAt > now && resetAt > 0) {
+    const remaining = resetAt - now
+    const minutes = Math.ceil(remaining / 60000)
+    const hours = Math.floor(remaining / 3600000)
+    time = window.unit === 'minute'
+      ? `${Math.floor(minutes / 60)}h${minutes % 60}m`
+      : hours ? `${Math.floor(hours / 24)}d${hours % 24}h` : '<1h'
+  }
+  return { usage, text: `${usage === null ? '—' : percent(usage)} ${time}` }
+}
+
 export function display(snapshot, now = Date.now()) {
-  const item = { id: 'quota', text: 'Antigravity —', tone: 'neutral' }
-  const lines = []
   const buckets = snapshot.buckets ?? []
-  let lowest
+  const windows = usageWindows.map(window => usageWindow(buckets, window, now))
+  const used = Math.max(...windows.map(({ usage }) => usage ?? 0))
+  const item = {
+    id: 'quota',
+    icon: 'zap',
+    text: windows.map(window => window.text).join(' · '),
+    tone: used >= 0.9 ? 'danger' : used >= 0.8 ? 'warning' : 'neutral'
+  }
+  const lines = buckets.length ? ['Antigravity · Gemini 5h / 週間'] : []
   for (const bucket of buckets) {
     const { id, fraction, amount, disabled, invalid, resetAt } = bucket
-    if (!disabled && fraction != null && (!lowest || fraction < lowest.fraction)) lowest = bucket
     const remaining = disabled ? '無効' : fraction != null ? percent(fraction)
       : invalid ? '不正な残量' : amount != null ? '残量の単位不明' : '残量未取得'
     let reset = disabled ? '' : '（リセット未定）'
@@ -65,11 +92,6 @@ export function display(snapshot, now = Date.now()) {
     }
     lines.push(`${id.replace(/[\x00-\x1f\x7f]/g, ' ')}  ${remaining}${reset}`)
   }
-  if (lowest) {
-    item.text = `Antigravity ${percent(lowest.fraction)}`
-    item.tone = lowest.fraction <= 0.1 ? 'danger' : lowest.fraction <= 0.2 ? 'warning' : 'neutral'
-    lines.unshift(`表示枠  ${lowest.id.replace(/[\x00-\x1f\x7f]/g, ' ')}`)
-  }
   if (snapshot.state) lines.push(snapshot.state)
   if (snapshot.receivedAt !== undefined) {
     lines.push(`最終受信  ${dateTime.format(snapshot.receivedAt)}`)
@@ -78,7 +100,7 @@ export function display(snapshot, now = Date.now()) {
   // Orca 1.4.284 rejects long status bar tooltips.
   const tooltip = lines.join(separator)
   if (tooltip.length <= 250) return { ...item, tooltip }
-  const footer = lines.splice(buckets.length + Number(Boolean(lowest))).join(separator)
+  const footer = lines.splice(buckets.length ? buckets.length + 1 : 0).join(separator)
   const suffix = `…${separator}${footer}`
   return { ...item, tooltip: lines.join(separator).slice(0, 250 - suffix.length) + suffix }
 }

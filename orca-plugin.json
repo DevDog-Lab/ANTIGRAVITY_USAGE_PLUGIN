@@ -12,7 +12,9 @@
     "statusBarItems": [
       {
         "id": "quota",
-        "text": "Antigravity —"
+        "icon": "zap",
+        "text": "— — · — —",
+        "tooltip": "Antigravity · Gemini 5h / 週間"
       },
       {
         "id": "refresh",

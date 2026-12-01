@@ -21,14 +21,14 @@ const payload = {
 
 test('representative bucket, countdown and missing/invalid states', () => {
   const snapshot = extract(payload, 1000)
-  assert.equal(display(snapshot, 1000).tone, 'danger')
-  assert.equal(display(snapshot, 1000).text, 'Antigravity 10%')
+  assert.equal(display(snapshot, 1000).tone, 'neutral')
+  assert.equal(display(snapshot, 1000).text, '— — · — —')
   assert.match(display(snapshot, 1000).tooltip, /あと 1 分/)
   assert.match(display(snapshot, 3000).tooltip, /リセット予定経過・未確認/)
   assert.match(display(snapshot).tooltip, /量の単位不明/)
   for (const input of [{}, { quota: null }, { quota: [] }, { quota: {} },
     { email: '' }, { quota: { invalid: { remaining_fraction: 2 } } }]) {
-    assert.equal(display(extract(input)).text, 'Antigravity —')
+    assert.equal(display(extract(input)).text, '— — · — —')
   }
 })
 
@@ -81,10 +81,10 @@ test('worker observes rename, successive updates, corruption, deletion and recre
   await expect(/未受信/)
   await mkdir(folder)
   await atomic(JSON.stringify(extract(payload)))
-  await expect(/表示枠  secondary/)
+  await expect(/secondary  10%/)
   await atomic(JSON.stringify(extract({ quota: { first: { remaining_fraction: 0.4 } } })))
   await atomic(JSON.stringify(extract({ quota: { last: { remaining_fraction: 0.6 } } })))
-  await expect(/表示枠  last/)
+  await expect(/last  60%/)
   const seen = calls
   await setTimeout(250)
   assert.equal(calls, seen)
@@ -94,7 +94,7 @@ test('worker observes rename, successive updates, corruption, deletion and recre
   await expect(/未受信/)
   await mkdir(folder)
   await atomic(JSON.stringify(extract(payload)))
-  await expect(/表示枠  secondary/)
+  await expect(/secondary  10%/)
 })
 
 test('epoch sentinel appears as an unknown reset in new and saved snapshots', () => {
@@ -111,4 +111,18 @@ test('epoch sentinel appears as an unknown reset in new and saved snapshots', ()
   assert.match(tooltip, /noReset  100%（リセット未定） ｜ relative/)
   assert.match(tooltip, /あと 2 分/)
   assert.doesNotMatch(tooltip, /1970/)
+})
+
+test('status bar shows Gemini five-hour usage and time before weekly usage and time', () => {
+  const now = 1800000000000
+  const snapshot = extract({ quota: {
+    'gemini-weekly': { remaining_fraction: 0.8, reset_in_seconds: (6 * 24 + 13) * 3600 },
+    '3p-5h': { remaining_fraction: 0.01, reset_in_seconds: 1000 },
+    'gemini-5h': { remaining_fraction: 0.1, reset_in_seconds: (4 * 60 + 59) * 60 }
+  } }, now)
+  const item = display(snapshot, now)
+  assert.equal(item.icon, 'zap')
+  assert.equal(item.text, '90% 4h59m · 20% 6d13h')
+  assert.equal(item.tone, 'danger')
+  assert.equal(display(snapshot, now + 5 * 3600000).text, '90% — · 20% 6d8h')
 })
