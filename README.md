@@ -1,0 +1,42 @@
+# Antigravity Usage
+
+Google Antigravity CLIの公式Status Lineから受信したQuotaを、同じMacのOrcaウィンドウ下部に表示する個人用プラグインです。
+
+## 導入
+
+1. Orca 1.4.248以上、Antigravity CLI、Node.js、Python 3を用意します。このフォルダを運用中に移動しない場所に置きます。
+2. `orca plugin validate .` と `orca plugin types .` を実行し、`orca plugin dev load . --environment local` で開発フォルダを登録します。Orcaが示す実行権限とfingerprintを確認し、実行を許可する場合は案内された `--approve` を指定します。Workerは現在のユーザー権限で実行され、追加のOrca API権限を要求しません。
+3. 既存の `statusLine.command` がある場合は `python3 configure.py preview` で変更箇所を確認し、`python3 configure.py install` を実行します。ヘルパーはコマンドの値だけを差し替え、元の値を同じ設定ディレクトリの `antigravity-usage-command-backup.json` に0600で保存します。既存コマンドには受信したstdinを渡し、stdout、stderr、終了コードを引き継ぎます。
+4. 既存設定がない場合は、公式の設定例に沿って `statusLine.type` を `command` にし、`statusLine.command` に絶対パスで `'/path/to/node' '/path/to/receive.mjs'` を指定します。追加したキーは解除時に取り除きます。
+5. 新しい対話型 `agy` セッションを開始します。
+
+[Google公式 Status Line設定](https://antigravity.google/docs/cli/statusline/)
+[Orca公式プラグイン開発ガイド](https://github.com/stablyai/orca/blob/main/docs/reference/plugin-authoring.md)
+
+## 表示と鮮度
+
+有効な割合枠のうち残量が最も少ない枠を表示します。20%以下で警告、10%以下で危険色になります。これらはプラグインの表示閾値です。ツールチップには表示に採用した枠、各枠の状態、リセット予定、最終受信時刻が出ます。長い詳細はOrcaの文字数制限に合わせて省略します。単位が公開仕様から判別できない `remaining_amount` は「残量の単位不明」と表示します。リセット予定を過ぎても、その時点で受信済みの値を表示します。
+
+`/usage` は対話型CLIで手動実行できます。CLI自身はQuotaを再取得します。Orcaの表示が変わるのは、CLIがその値をStatus Lineに出力した場合です。公式のペイロードにはサーバー取得時刻が定義されていないため、最終受信時刻のみを表示します。同じ値が再出力された場合も受信時刻は変わります。 [Google公式 /usage](https://antigravity.google/docs/cli/commands/usage)
+
+`~/.local/share/antigravity-usage/quota.json` はスナップショット単位で置き換えます。複数セッションでは最後にrenameを完了した受信データが表示されます。既存セッションから古いキャッシュが再出力される場合があります。アカウント識別子は保存せず、過去の枠を新しいスナップショットに合成しません。切替時に旧CLIセッションを閉じれば、旧セッションによる上書きを防げます。
+
+## 無効化と解除
+
+Orcaの設定画面でプラグインを無効化できます。CLI側での保存を止めるには、`python3 configure.py restore` でStatus Lineの元のコマンドを復元し、CLIを再起動します。導入後にそのコマンドが編集された場合、復元は停止するため、バックアップと現設定を手動で確認してください。開発フォルダを解除するには `orca plugin dev unload . --environment local` を実行します。保存済みスナップショットが不要になったら上記の `quota.json` を削除できます。
+
+## トラブルシューティング
+
+- `Antigravity —` が続く場合は、ツールチップの状態、CLIの再起動、設定したNodeとスクリプトの絶対パスを確認します。
+- 親ディレクトリが受信時に初めて作られた場合や監視イベントが届かない場合は、15秒間隔の再読込で補完します。
+- 表示項目がない場合は、開発フォルダの登録と実行承認を確認します。Workerの状態は `orca plugin list --environment local` で確認できます。
+- ACPなどStatus Lineの呼び出しが確認できない経路では、対話型CLIからの受信状況を確認してください。
+
+## 検証記録
+
+- ローカルMacのOrca 1.4.284、Antigravity CLI 1.5.21、Node.js 24で確認。
+- `node --test` で合成データによる受信・権限・既存コマンドの互換性、欠落・不正値、複数枠、リセット経過、rename・連続更新・消失と再作成を検証。
+- `orca plugin validate .`、`orca plugin types .`、開発フォルダのロードを実行。Orcaの実ステータスバーを `orca plugin shot . --status-bar` で撮影し、合成データによる65%から18%への更新と警告色を確認。
+- 受信側とWorkerのソースを確認。プラグイン自身が行う処理はローカル入出力、既存Status Lineコマンドの呼び出し、Orcaの表示更新。
+- 実アカウントの対話型CLIでStatus Lineを受信し、実データでOrcaに100%が出ることを確認。短い通常プロンプト1回の前後で受信時刻は進んだが、4枠の割合はいずれも100%のままだった。
+- Orcaから起動するAntigravityの経路での受信、手動 `/usage` 前後の更新、Quota数値が動くまでの遅延、実際のリセット境界と複数セッションのキャッシュ挙動は未検証。

@@ -1,0 +1,12 @@
+{
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "antigravity-usage",
+  "name": "Antigravity Usage",
+  "version": "0.1.0",
+  "engines": { "orca": ">=1.4.248" },
+  "main": "worker.mjs",
+  "contributes": {
+    "statusBarItems": [{ "id": "quota", "text": "Antigravity —" }]
+  }
+}

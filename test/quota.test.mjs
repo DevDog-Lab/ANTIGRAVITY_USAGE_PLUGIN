@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout } from 'node:timers/promises'
+import test from 'node:test'
+import { display, extract } from '../quota.mjs'
+import { observe } from '../worker.mjs'
+
+const payload = {
+  email: 'example@example.invalid',
+  transcript_path: 'private',
+  quota: {
+    primary: { remaining_fraction: 0.65 },
+    secondary: { remaining_fraction: 0.1, reset_in_seconds: 2 },
+    amount: { remaining_amount: 5 },
+    disabled: { remaining_fraction: 0, disabled: true }
+  }
+}
+
+test('representative bucket, countdown and missing/invalid states', () => {
+  const snapshot = extract(payload, 1000)
+  assert.equal(display(snapshot, 1000).tone, 'danger')
+  assert.equal(display(snapshot, 1000).text, 'Antigravity 10%')
+  assert.match(display(snapshot, 1000).tooltip, /あと 1 分/)
+  assert.match(display(snapshot, 3000).tooltip, /リセット予定経過・未確認/)
+  assert.match(display(snapshot).tooltip, /量の単位不明/)
+  for (const input of [{}, { quota: null }, { quota: [] }, { quota: {} },
+    { email: '' }, { quota: { invalid: { remaining_fraction: 2 } } }]) {
+    assert.equal(display(extract(input)).text, 'Antigravity —')
+  }
+})
+
+test('receiver preserves legacy behavior and writes private atomic snapshots', async t => {
+  const home = await mkdtemp(join(tmpdir(), 'agy-quota-test-'))
+  t.after(() => rm(home, { recursive: true, force: true }))
+  const folder = join(home, '.local/share/antigravity-usage')
+  const path = join(folder, 'quota.json')
+  const result = spawnSync(process.execPath, ['receive.mjs', 'cat; exit 7'], {
+    env: { ...process.env, HOME: home }, input: JSON.stringify(payload), encoding: 'utf8'
+  })
+  assert.equal(result.status, 7)
+  assert.deepEqual(JSON.parse(result.stdout), payload)
+  const saved = await readFile(path, 'utf8')
+  assert.doesNotMatch(saved, /example|transcript|serverFetchedAt/)
+  assert.equal((await stat(folder)).mode & 0o777, 0o700)
+  assert.equal((await stat(path)).mode & 0o777, 0o600)
+  spawnSync(process.execPath, ['receive.mjs'], {
+    env: { ...process.env, HOME: home }, input: 'broken'
+  })
+  assert.match(await readFile(path, 'utf8'), /JSON が不正/)
+})
+
+test('worker observes rename, successive updates, corruption, deletion and recreation', async t => {
+  const home = await mkdtemp(join(tmpdir(), 'agy-worker-test-'))
+  const folder = join(home, 'store')
+  const target = join(folder, 'quota.json')
+  let current
+  let calls = 0
+  const stop = observe({ host: { call: async (method, item) => { assert.equal(method, "statusBar.update"); current = item; calls++ } } }, folder, 100)
+  t.after(async () => { stop(); await rm(home, { recursive: true, force: true }) })
+  async function expect(pattern) {
+    for (let i = 0; i < 120 && !pattern.test(current?.tooltip ?? ''); i++) await setTimeout(20)
+    assert.match(current?.tooltip ?? '', pattern)
+  }
+  async function atomic(value) {
+    const temp = join(folder, 'next')
+    await writeFile(temp, value)
+    await rename(temp, target)
+  }
+  await expect(/未受信/)
+  await mkdir(folder)
+  await atomic(JSON.stringify(extract(payload)))
+  await expect(/表示枠  secondary/)
+  await atomic(JSON.stringify(extract({ quota: { first: { remaining_fraction: 0.4 } } })))
+  await atomic(JSON.stringify(extract({ quota: { last: { remaining_fraction: 0.6 } } })))
+  await expect(/表示枠  last/)
+  const seen = calls
+  await setTimeout(250)
+  assert.equal(calls, seen)
+  await atomic('bad')
+  await expect(/読み込めません/)
+  await rm(folder, { recursive: true })
+  await expect(/未受信/)
+  await mkdir(folder)
+  await atomic(JSON.stringify(extract(payload)))
+  await expect(/表示枠  secondary/)
+})
