@@ -50,7 +50,7 @@ const usageWindows = [
 ]
 
 function usageBar(usage) {
-  const width = 5
+  const width = 4
   const halves = Math.round(usage * width * 2)
   const full = Math.floor(halves / 2)
   const transition = halves % 2 ? '╾' : ''
