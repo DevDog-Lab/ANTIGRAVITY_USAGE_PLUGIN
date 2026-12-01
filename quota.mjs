@@ -51,10 +51,10 @@ const usageWindows = [
 
 function usageBar(usage) {
   const width = 5
-  const eighths = Math.round(usage * width * 8)
-  const full = Math.floor(eighths / 8)
-  const partial = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉'][eighths % 8]
-  return '█'.repeat(full) + partial + '░'.repeat(width - full - partial.length)
+  const halves = Math.round(usage * width * 2)
+  const full = Math.floor(halves / 2)
+  const transition = halves % 2 ? '╾' : ''
+  return '━'.repeat(full) + transition + '─'.repeat(width - full - transition.length)
 }
 
 function usageWindow(buckets, window, now) {
