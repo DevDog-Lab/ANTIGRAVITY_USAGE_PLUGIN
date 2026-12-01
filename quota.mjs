@@ -72,7 +72,7 @@ export function display(snapshot, now = Date.now()) {
   const used = Math.max(...windows.map(({ usage }) => usage ?? 0))
   const item = {
     id: 'quota',
-    icon: 'zap',
+    icon: 'gauge',
     text: windows.map(window => window.text).join(' · '),
     tone: used >= 0.9 ? 'danger' : used >= 0.8 ? 'warning' : 'neutral'
   }

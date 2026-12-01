@@ -121,7 +121,7 @@ test('status bar shows Gemini five-hour usage and time before weekly usage and t
     'gemini-5h': { remaining_fraction: 0.1, reset_in_seconds: (4 * 60 + 59) * 60 }
   } }, now)
   const item = display(snapshot, now)
-  assert.equal(item.icon, 'zap')
+  assert.equal(item.icon, 'gauge')
   assert.equal(item.text, '90% 4h59m · 20% 6d13h')
   assert.equal(item.tone, 'danger')
   assert.equal(display(snapshot, now + 5 * 3600000).text, '90% — · 20% 6d8h')
