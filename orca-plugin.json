@@ -12,8 +12,7 @@
     "statusBarItems": [
       {
         "id": "quota",
-        "icon": "gauge",
-        "text": "— — ｜ — —",
+        "text": "AGY — — ｜ — —",
         "tooltip": "Antigravity · Gemini 5h / 週間"
       },
       {
