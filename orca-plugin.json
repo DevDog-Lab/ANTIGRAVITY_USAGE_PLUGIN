@@ -8,6 +8,10 @@
     "orca": ">=1.4.248"
   },
   "main": "worker.mjs",
+  "cover": {
+    "path": "docs/orca-cover.png",
+    "alt": "Illustrated Orca status bar layouts for Gemini and the optional Claude/GPT usage display"
+  },
   "contributes": {
     "statusBarItems": [
       {
