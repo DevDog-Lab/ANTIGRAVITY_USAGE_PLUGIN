@@ -16,6 +16,9 @@
         "tooltip": "Antigravity · Gemini 5h / 週間"
       },
       {
+        "id": "claude"
+      },
+      {
         "id": "refresh",
         "icon": "refresh",
         "tooltip": "Antigravity Quotaを更新",
@@ -27,6 +30,49 @@
         "id": "refresh-quota",
         "title": "Antigravity Quotaを更新"
       }
+    ],
+    "settings": [
+      {
+        "key": "barStyle",
+        "title": "Usage Bar Style",
+        "description": "Choose a thin line or filled and empty squares.",
+        "type": "string",
+        "default": "line",
+        "enum": [
+          "line",
+          "squares"
+        ],
+        "enumLabels": [
+          "Thin Line",
+          "Squares (■ / □)"
+        ]
+      },
+      {
+        "key": "showFiveHourBar",
+        "title": "Show 5-Hour Usage Bar",
+        "description": "Show a bar next to the 5-hour usage percentage.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "showWeeklyBar",
+        "title": "Show Weekly Usage Bar",
+        "description": "Show a bar next to the weekly usage percentage.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "showClaudeUsage",
+        "title": "Show Claude / GPT Usage",
+        "description": "Display the shared Claude and GPT quota from Antigravity.",
+        "type": "boolean",
+        "default": false
+      }
     ]
-  }
+  },
+  "capabilities": [
+    {
+      "kind": "settings:own"
+    }
+  ]
 }

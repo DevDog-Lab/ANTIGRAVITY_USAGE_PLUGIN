@@ -13,7 +13,9 @@ export function observe(orca, folder = directory, pollInterval = 15000) {
   let running = false
   let pending = false
   let stopped = false
-  let previous
+  const previous = new Map()
+  let settings
+  let settingsReadAt = -Infinity
 
   async function refresh() {
     if (stopped) return
@@ -37,20 +39,35 @@ export function observe(orca, folder = directory, pollInterval = 15000) {
           // The receiver may not have created the directory yet.
         }
       }
-      let item
-      try {
-        item = display(JSON.parse(await readFile(join(folder, filename), 'utf8')))
-        if (!item.tooltip) throw new Error('Empty snapshot')
-      } catch (error) {
-        item = display(error.code === 'ENOENT' ? unavailable : { state: '保存データを読み込めません' })
-      }
-      const signature = JSON.stringify(item)
-      if (!stopped && signature !== previous) {
+      if (Date.now() - settingsReadAt >= pollInterval) {
+        settingsReadAt = Date.now()
         try {
-          await orca.host.call('statusBar.update', item)
-          previous = signature
+          const result = await orca.host.call('settings.get', {})
+          settings = result.settings
         } catch {
-          // Retry on the next refresh.
+          // Keep the current preferences and retry on the next poll.
+        }
+      }
+      let items
+      const now = Date.now()
+      const render = snapshot => ['gemini', 'claude'].map(group => display(snapshot, now, settings, group))
+      try {
+        const snapshot = JSON.parse(await readFile(join(folder, filename), 'utf8'))
+        if (!snapshot.buckets?.length && !snapshot.state) throw new Error('Empty snapshot')
+        items = render(snapshot)
+      } catch (error) {
+        const snapshot = error.code === 'ENOENT' ? unavailable : { state: '保存データを読み込めません' }
+        items = render(snapshot)
+      }
+      for (const item of items) {
+        const signature = JSON.stringify(item)
+        if (!stopped && signature !== previous.get(item.id)) {
+          try {
+            await orca.host.call('statusBar.update', item)
+            previous.set(item.id, signature)
+          } catch {
+            // Retry on the next refresh.
+          }
         }
       }
     } while (pending && !stopped)

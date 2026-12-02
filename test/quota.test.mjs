@@ -66,8 +66,20 @@ test('worker observes rename, successive updates, corruption, deletion and recre
   const folder = join(home, 'store')
   const target = join(folder, 'quota.json')
   let current
+  let claude
   let calls = 0
-  const stop = observe({ host: { call: async (method, item) => { assert.equal(method, "statusBar.update"); current = item; calls++ } } }, folder, 100)
+  let settings = {}
+  const stop = observe({
+    host: {
+      async call(method, item) {
+        if (method === 'settings.get') return { settings }
+        assert.equal(method, 'statusBar.update')
+        if (item.id === 'claude') claude = item
+        else current = item
+        calls++
+      }
+    }
+  }, folder, 100)
   t.after(async () => { stop(); await rm(home, { recursive: true, force: true }) })
   async function expect(pattern) {
     for (let i = 0; i < 120 && !pattern.test(current?.tooltip ?? ''); i++) await setTimeout(20)
@@ -85,6 +97,10 @@ test('worker observes rename, successive updates, corruption, deletion and recre
   await atomic(JSON.stringify(extract({ quota: { first: { remaining_fraction: 0.4 } } })))
   await atomic(JSON.stringify(extract({ quota: { last: { remaining_fraction: 0.6 } } })))
   await expect(/last  60%/)
+  settings = { showClaudeUsage: true }
+  for (let i = 0; i < 120 && !claude?.visible; i++) await setTimeout(20)
+  assert.equal(claude?.visible, true)
+  assert.match(claude.text, /^Claude\/GPT/)
   const seen = calls
   await setTimeout(250)
   assert.equal(calls, seen)
@@ -124,4 +140,27 @@ test('status bar shows Gemini five-hour usage and time before weekly usage and t
   assert.equal(item.text, 'AGY ━━━╾ 90% 4h59m ｜ 20% 6d13h')
   assert.equal(item.tone, 'danger')
   assert.equal(display(snapshot, now + 5 * 3600000).text, 'AGY ━━━╾ 90% — ｜ 20% 6d8h')
+})
+
+test('settings select the bar style, displayed windows, and Claude/GPT group', () => {
+  const now = 1800000000000
+  const snapshot = extract({ quota: {
+    'gemini-5h': { remaining_fraction: 0.5 },
+    'gemini-weekly': { remaining_fraction: 0.75 },
+    '3p-5h': { remaining_fraction: 0.25 },
+    '3p-weekly': { remaining_fraction: 1 }
+  } }, now)
+  assert.doesNotMatch(display(snapshot, now).tooltip, /3p-/)
+  const squares = display(snapshot, now, {
+    barStyle: 'squares', showFiveHourBar: false, showWeeklyBar: true, showClaudeUsage: true
+  })
+  assert.equal(squares.text, 'AGY Gemini 50% — ｜ ■□□□ 25% —')
+  const claude = display(snapshot, now, {
+    barStyle: 'squares', showFiveHourBar: false, showWeeklyBar: true, showClaudeUsage: true
+  }, 'claude')
+  assert.equal(claude.text, 'Claude/GPT 75% — ｜ □□□□ 0% —')
+  assert.match(claude.tooltip, /3p-weekly/)
+  assert.equal(display(snapshot, now, {}, 'claude').visible, false)
+  const bothBars = display(snapshot, now, { barStyle: 'squares', showWeeklyBar: true })
+  assert.equal(bothBars.text, 'AGY ■■□□ 50% — ｜ ■□□□ 25% —')
 })

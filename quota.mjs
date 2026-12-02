@@ -44,21 +44,23 @@ export function extract(input, receivedAt = Date.now()) {
   return buckets.length ? { ...result, buckets } : { ...result, state: 'Quota が空' }
 }
 
-const usageWindows = [
-  { id: 'gemini-5h', unit: 'minute', showBar: true },
-  { id: 'gemini-weekly', unit: 'hour' }
-]
+const claudeBuckets = ['3p-5h', '3p-weekly']
+const geminiBuckets = ['gemini-5h', 'gemini-weekly']
 
-function usageBar(usage) {
+function usageBar(usage, style) {
   const width = 4
+  if (style === 'squares') {
+    const filled = Math.round(usage * width)
+    return '■'.repeat(filled) + '□'.repeat(width - filled)
+  }
   const halves = Math.round(usage * width * 2)
   const full = Math.floor(halves / 2)
   const transition = halves % 2 ? '╾' : ''
   return '━'.repeat(full) + transition + '─'.repeat(width - full - transition.length)
 }
 
-function usageWindow(buckets, window, now) {
-  const bucket = buckets.find(({ id, disabled }) => id === window.id && !disabled)
+function usageWindow(buckets, id, weekly, showBar, barStyle, now) {
+  const bucket = buckets.find(bucket => bucket.id === id && !bucket.disabled)
   const fraction = bucket?.fraction
   const usage = nonnegative(fraction) && fraction <= 1 ? 1 - fraction : null
   const resetAt = bucket?.resetAt
@@ -67,25 +69,35 @@ function usageWindow(buckets, window, now) {
     const remaining = resetAt - now
     const minutes = Math.ceil(remaining / 60000)
     const hours = Math.floor(remaining / 3600000)
-    time = window.unit === 'minute'
+    time = !weekly
       ? `${Math.floor(minutes / 60)}h${minutes % 60}m`
       : hours ? `${Math.floor(hours / 24)}d${hours % 24}h` : '<1h'
   }
-  const bar = window.showBar && usage !== null ? `${usageBar(usage)} ` : ''
+  const bar = showBar && usage !== null ? `${usageBar(usage, barStyle)} ` : ''
   const rate = usage === null ? '—' : percent(usage)
   return { usage, text: `${bar}${rate} ${time}` }
 }
 
-export function display(snapshot, now = Date.now()) {
-  const buckets = snapshot.buckets ?? []
-  const windows = usageWindows.map(window => usageWindow(buckets, window, now))
-  const used = Math.max(...windows.map(({ usage }) => usage ?? 0))
+export function display(snapshot, now = Date.now(), {
+  barStyle = 'line', showFiveHourBar = true, showWeeklyBar = false, showClaudeUsage = false
+} = {}, group = 'gemini') {
+  const claude = group === 'claude'
+  if (claude && !showClaudeUsage) return { id: 'claude', visible: false }
+
+  const [fiveHourId, weeklyId] = claude ? claudeBuckets : geminiBuckets
+  const buckets = (snapshot.buckets ?? []).filter(bucket => claudeBuckets.includes(bucket.id) === claude)
+  const fiveHour = usageWindow(buckets, fiveHourId, false, showFiveHourBar, barStyle, now)
+  const weekly = usageWindow(buckets, weeklyId, true, showWeeklyBar, barStyle, now)
+  const used = Math.max(fiveHour.usage ?? 0, weekly.usage ?? 0)
+  const label = claude ? 'Claude/GPT' : showClaudeUsage ? 'AGY Gemini' : 'AGY'
   const item = {
-    id: 'quota',
-    text: 'AGY ' + windows.map(window => window.text).join(' ｜ '),
+    id: claude ? 'claude' : 'quota',
+    visible: true,
+    text: `${label} ${fiveHour.text} ｜ ${weekly.text}`,
     tone: used >= 0.9 ? 'danger' : used >= 0.8 ? 'warning' : 'neutral'
   }
-  const lines = buckets.length ? ['Antigravity · Gemini 5h / 週間'] : []
+  const groupName = claude ? 'Claude/GPT' : 'Gemini'
+  const lines = snapshot.buckets?.length ? [`Antigravity · ${groupName} · 5h / 週間`] : []
   for (const bucket of buckets) {
     const { id, fraction, amount, disabled, invalid, resetAt } = bucket
     const remaining = disabled ? '無効' : fraction != null ? percent(fraction)
@@ -109,7 +121,7 @@ export function display(snapshot, now = Date.now()) {
   // Orca 1.4.284 rejects long status bar tooltips.
   const tooltip = lines.join(separator)
   if (tooltip.length <= 250) return { ...item, tooltip }
-  const footer = lines.splice(buckets.length ? buckets.length + 1 : 0).join(separator)
+  const footer = lines.splice(snapshot.buckets?.length ? buckets.length + 1 : 0).join(separator)
   const suffix = `…${separator}${footer}`
   return { ...item, tooltip: lines.join(separator).slice(0, 250 - suffix.length) + suffix }
 }
