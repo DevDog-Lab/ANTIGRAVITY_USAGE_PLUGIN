@@ -1,6 +1,6 @@
 # Antigravity Usage
 
-An [Orca](https://github.com/stablyai/orca) plugin that displays your Google Antigravity CLI quota usage directly in the Orca status bar using Antigravity's official Status Line.
+An independent [Orca](https://github.com/stablyai/orca) plugin that displays your Google Antigravity CLI quota usage directly in the Orca status bar using Antigravity's official Status Line.
 
 ![Antigravity Usage Orca status bar preview showing default Gemini layout and optional Claude/GPT layout with square usage bars using illustrative synthetic values](docs/usage-preview.svg)
 
@@ -149,3 +149,7 @@ Keep this repository in a permanent directory that you will not move while the p
   - *Status bar items do not appear*: Run `orca plugin list --environment local` to confirm the plugin is loaded and approved.
   - *Refresh fails with a trust error*: Open interactive `agy` once inside the plugin directory and accept the folder-trust prompt.
   - *Missed filesystem notifications*: The worker automatically polls `~/.local/share/antigravity-usage/quota.json` every 15 seconds if the directory did not exist at startup or an OS watch event is missed.
+
+## License
+
+This plugin is licensed under the [MIT License](LICENSE).

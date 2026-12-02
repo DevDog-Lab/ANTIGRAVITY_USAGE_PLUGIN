@@ -3,6 +3,8 @@
   "execution": "trusted-worker",
   "id": "antigravity-usage",
   "name": "Antigravity Usage",
+  "description": "Unofficial macOS plugin that shows Antigravity CLI quota usage in Orca.",
+  "license": "MIT",
   "version": "0.1.0",
   "engines": {
     "orca": ">=1.4.248"
